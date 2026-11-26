@@ -1,0 +1,31 @@
+{
+  "name": "taskflow",
+  "version": "1.0.0",
+  "description": "TaskFlow is a full-stack project and task management application designed to help individuals and teams organize projects, manage tasks, track progress, and collaborate efficiently.",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/divyanshusingh50/TaskFlow.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/divyanshusingh50/TaskFlow/issues"
+  },
+  "homepage": "https://github.com/divyanshusingh50/TaskFlow#readme",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "body-parser": "^2.4.0",
+    "express": "^5.3.0",
+    "mongoose": "^9.13.1",
+    "nodemon": "^3.1.14",
+    "passport": "^0.7.0",
+    "passport-local": "^1.0.0"
+  }
+}
