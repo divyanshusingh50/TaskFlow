@@ -1,39 +1,60 @@
 import mongoose from "mongoose";
-import { deflate } from "node:zlib";
 
-const activityLogSchema= new mongoose.Schema({
-
-    user:{
-        type:String,
-        required:true
-    },
-    project:{
-        type:String,
-        required:true
-    },
-    task:{
-            type:String,
+const activityLogSchema = new mongoose.Schema(
+    {
+        user: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            required: true,
         },
-        action:{
-                type:String,
-                enum:["created","updated","deleted","completed"]
-            },
-
-    description:{
-            type:String,  // Activity description
-            required:true,
+        project: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Projects",
+            default: null,
         },
-
-    metadata:{
-        type:String,
+        task: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Task",
+            default: null,
+        },
+        action: {
+            type: String,
+            enum: [
+                "created",
+                "updated",
+                "deleted",
+                "completed",
+                "assigned",
+                "status_changed",
+                "commented",
+                "member_added",
+                "member_removed",
+            ],
+            required: true,
+        },
+        entityType: {
+            type: String,
+            enum: ["project", "task", "comment", "member"],
+        },
+        description: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        metadata: {
+            type: mongoose.Schema.Types.Mixed,
+            default: {},
+        },
     },
+    {
+        timestamps: true,
+    }
+);
 
-    createdAt:{
-                type: Date,
-                default:Date.now,
-        },
-})
+activityLogSchema.index({ project: 1, createdAt: -1 });
+activityLogSchema.index({ user: 1, createdAt: -1 });
+activityLogSchema.index({ task: 1, createdAt: -1 });
 
-const ActivityLog = mongoose.model("ActivityLog",activityLogSchema)
+const ActivityLog = mongoose.model("ActivityLog", activityLogSchema);
 
 export default ActivityLog;

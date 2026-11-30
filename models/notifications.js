@@ -1,41 +1,60 @@
 import mongoose from "mongoose";
-import { type } from "node:os";
 
-const notificationSchema= new mongoose.Schema({
-
-    recipient:{
-        type: String, //refrence to users
+const notificationSchema = new mongoose.Schema(
+    {
+        recipient: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            required: true,
+        },
+        sender: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            default: null,
+        },
+        task: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Task",
+            default: null,
+        },
+        project: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Projects",
+            default: null,
+        },
+        type: {
+            type: String,
+            enum: [
+                "task_assigned",
+                "task_updated",
+                "task_completed",
+                "comment_added",
+                "project_member_added",
+                "project_member_removed",
+            ],
+            required: true,
+        },
+        message: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        isRead: {
+            type: Boolean,
+            default: false,
+        },
+        readAt: {
+            type: Date,
+            default: null,
+        },
     },
-    sender:{
-type: String,
-    },
-    task:{
-        type: String,
-
-
-    },
-    project:{
-         type: String,
-    },
-    type:{
-         type: String,
-
-    },
-    message:{
-         type: String,
-
-    },
-    isRead:{
-        type:Boolean
-
-    },
-    createdAt:{
-type: Date,
-            default:Date.now,
+    {
+        timestamps: true,
     }
+);
 
-})
+notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
 
-const Notification= mongoose.model("Notification",notificationSchema)
+const Notification = mongoose.model("Notification", notificationSchema);
 
-export default Notification
+export default Notification;

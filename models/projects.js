@@ -1,46 +1,47 @@
 import mongoose from "mongoose";
 
-const projectsSchema = new mongoose.Schema({
-
-    name:{
-        type:String,
-        required:true
+const projectsSchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        description: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        owner: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            required: true,
+        },
+        members: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Users",
+            },
+        ],
+        color: {
+            type: String,
+            default: "#3B82F6",
+            trim: true,
+        },
+        status: {
+            type: String,
+            enum: ["active", "archived"],
+            default: "active",
+        },
     },
-    description:{
-        type:String,
-        required:true
-    },
-    owner:{
-        type:String,// refrence to owner id
-        required:true
-
-    },
-    members:{
-        type:[String],  //Project member refrence,
-        default:[]
-
-    },
-    color:{
-        type:String,
-
-    },
-    status:{
-        type:String,
-        enum:["active","archived"]
-    },
-    createdAt:{
-            type: Date,
-            default:Date.now,
-    },
-    updatedAt:{
-            type:Date,
-            default:Date.now
+    {
+        timestamps: true,
     }
-        
-        
+);
 
-})
+projectsSchema.index({ owner: 1 });
+projectsSchema.index({ members: 1 });
 
-const Projects= mongoose.model("Projects",projectsSchema);
+const Projects = mongoose.model("Projects", projectsSchema);
 
 export default Projects;

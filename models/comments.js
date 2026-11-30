@@ -1,30 +1,34 @@
 import mongoose from "mongoose";
 
-const commentsSchema= new mongoose.Schema({
-
-task:{
-    type:String, //refrence to task
-},
-user:{
-    type:String // refrence to user
-},
-message:{
-    type:String, //comment contents
-},
-isEdited:{
-    type:Boolean
-},
-createdAt:{
-            type: Date,
-            default:Date.now,
+const commentsSchema = new mongoose.Schema(
+    {
+        task: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Task",
+            required: true,
+        },
+        user: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            required: true,
+        },
+        message: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        isEdited: {
+            type: Boolean,
+            default: false,
+        },
     },
-    updatedAt:{
-            type:Date,
-            default:Date.now
+    {
+        timestamps: true,
     }
+);
 
-})
+commentsSchema.index({ task: 1, createdAt: -1 });
 
-const Comment = mongoose.model("Comments",commentsSchema);
+const Comment = mongoose.model("Comments", commentsSchema);
 
 export default Comment;
