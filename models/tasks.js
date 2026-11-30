@@ -1,17 +1,14 @@
 import mongoose from "mongoose";
-import { type } from "node:os";
-import { title } from "node:process";
+
 
 const taskSchema= new mongoose.Schema({
-
-
     title:{
         type:String,
         required:true
     },
     description:{
         type:String,
-        required:true,
+        required:true
     },
     project:{
         type:String, //project refrence id,
@@ -19,11 +16,11 @@ const taskSchema= new mongoose.Schema({
 
     },
     createdBy:{
-        tyoe:String, // redrence to user
+        type:String, // redrence to user
         required:true
     },
     assignedTo:{
-        type:String, //refrence to assigned user
+        type:String//refrence to assigned user
 
     },
     status:{

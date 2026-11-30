@@ -34,4 +34,31 @@ router.get('/',async(req,res)=>{
 
 })
 
+
+router.put("/:uid",async(req,res)=>{
+    try{
+        const uid= req.params.uid;
+        const bodyData= req.body;
+        const updatedUser= await User.findByIdAndUpdate(uid,bodyData);
+        if(!updatedUser)
+        {
+            res.status(404).json({message:"User not found"})
+        }
+        res.status(200).json(updatedUser);
+
+    }catch(e){
+               console.log(e)
+
+    res.status(500).json({message:"Internal server error"});
+    }
+})
+
+
+//write change password logic
+
+router.put('/',async(req,res)=>{
+    res.send(200).json({message:"Under development"})
+})
+
+
 export default router;

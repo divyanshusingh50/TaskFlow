@@ -4,6 +4,8 @@ import db from "./config/db.js"
 import dotenv from "dotenv";
 import UserRouter from './routes/usersRoutes.js'
 import AuthRouter from "./routes/authRoutes.js"
+import ProjectRouter from "./models/projects.js";
+import TaskRouter from "./models/tasks.js"
 import passport from "./passport.js";
 
 dotenv.config();
@@ -28,8 +30,10 @@ app.get("/health",(req,res)=>{
 })
 
 
-app.use('/userRoutes',UserRouter);
+app.use('/user',UserRouter);
 app.use('/auth',AuthRouter);
+app.use('/profile',ProjectRouter)
+
 
 
 

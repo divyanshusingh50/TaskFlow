@@ -53,7 +53,7 @@ router.get('/login',async(req,res)=>{
     }
 })
 
-router.get('/profile',jwtMiddleware.jwtAUthMiddleware,async(req,res)=>{
+router.get('/me',jwtMiddleware.jwtAUthMiddleware,async(req,res)=>{
     try{
         const userData= req.user;
         const UserId= userData.id;
