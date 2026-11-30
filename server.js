@@ -30,9 +30,9 @@ app.get("/health",(req,res)=>{
 })
 
 
-app.use('/user',UserRouter);
-app.use('/auth',AuthRouter);
-app.use('/profile',ProjectRouter)
+app.use('/api/user',UserRouter);
+app.use('/api/auth',AuthRouter);
+app.use('/api/profile',ProjectRouter)
 
 
 

@@ -20,15 +20,17 @@ const usersSchema= new mongoose.Schema({
     },
     profileImage:{
         type:String,
+        default:""
 
     },
     role:{
         type:String,
         required:true,
-        enum:["user","admin"]
+        enum:["user","admin"],
+        default:"user"
     },
     isActive:{
-        type:String,
+        type:Boolean,
         default:true,
     },
     createdAt:{

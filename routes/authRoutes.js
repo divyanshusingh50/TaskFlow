@@ -14,7 +14,7 @@ router.post('/signup',async(req,res)=>{
         console.log("User Saved")
         const payload={
             id:savedUser.id,
-            username:savedUser.email
+            email:savedUser.email
         }
         const token= jwtMiddleware.generateToken(payload);
         res.status(200).json({message:"user created",user:savedUser,token:token})
@@ -30,20 +30,26 @@ router.post('/signup',async(req,res)=>{
     }
 })
 
-router.get('/login',async(req,res)=>{
+router.post('/login',async(req,res)=>{
     try{
-        const {username,password}= req.body;
-        const user= await User.findOne({username:username});
+        console.log("Login route hit")
+        const data =req.body;
+                console.log(data)
+
+        const {email,password} = data;
+                        console.log(email)
+
+        const user= await User.findOne({email:email});
         if(!user || !(await user.comparePasswords(password))){
-            return res.status(401).json({error:"Invalid username or password"})
+            return res.status(401).json({error:"Invalid email or password"})
         }
         const payload={
             id:user.id,
-            username:user.email
+            email:user.email
             
         }
         const token= jwtMiddleware.generateToken(payload);
-        return res.json({token:token,user:user});
+        return res.json({accessToken:token,user:user});
 
 
     }
@@ -58,7 +64,7 @@ router.get('/me',jwtMiddleware.jwtAUthMiddleware,async(req,res)=>{
         const userData= req.user;
         const UserId= userData.id;
         const user= await User.findById(UserId);
-        res.status(200).json(user)
+        res.status(200).json({user:user})
 
 
     }
