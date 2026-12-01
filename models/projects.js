@@ -12,6 +12,16 @@ const projectsSchema = new mongoose.Schema(
             required: true,
             trim: true,
         },
+        organisationId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Organisation",
+            required: true,
+        },
+        organisationName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
         owner: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Users",
@@ -39,9 +49,10 @@ const projectsSchema = new mongoose.Schema(
     }
 );
 
-projectsSchema.index({ owner: 1 });
-projectsSchema.index({ members: 1 });
+projectsSchema.index({ organisationId: 1, status: 1 });
+projectsSchema.index({ organisationId: 1, owner: 1 });
+projectsSchema.index({ organisationId: 1, members: 1 });
 
-const Projects = mongoose.model("Projects", projectsSchema);
+const Projects = mongoose.models.Projects || mongoose.model("Projects", projectsSchema);
 
 export default Projects;

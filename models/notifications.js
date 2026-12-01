@@ -7,6 +7,16 @@ const notificationSchema = new mongoose.Schema(
             ref: "Users",
             required: true,
         },
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            default: null,
+        },
+        organisationId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Organisation",
+            required: true,
+        },
         sender: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Users",
@@ -53,8 +63,19 @@ const notificationSchema = new mongoose.Schema(
     }
 );
 
-notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index({ organisationId: 1, recipient: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index({ organisationId: 1, userId: 1, isRead: 1, createdAt: -1 });
 
-const Notification = mongoose.model("Notification", notificationSchema);
+notificationSchema.pre("validate", function () {
+    if (!this.recipient && this.userId) {
+        this.recipient = this.userId;
+    }
+    if (!this.userId && this.recipient) {
+        this.userId = this.recipient;
+    }
+});
+
+const Notification =
+    mongoose.models.Notification || mongoose.model("Notification", notificationSchema);
 
 export default Notification;

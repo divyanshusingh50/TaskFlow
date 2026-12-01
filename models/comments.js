@@ -7,6 +7,11 @@ const commentsSchema = new mongoose.Schema(
             ref: "Task",
             required: true,
         },
+        organisationId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Organisation",
+            required: true,
+        },
         user: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Users",
@@ -27,8 +32,8 @@ const commentsSchema = new mongoose.Schema(
     }
 );
 
-commentsSchema.index({ task: 1, createdAt: -1 });
+commentsSchema.index({ organisationId: 1, task: 1, createdAt: -1 });
 
-const Comment = mongoose.model("Comments", commentsSchema);
+const Comment = mongoose.models.Comments || mongoose.model("Comments", commentsSchema);
 
 export default Comment;

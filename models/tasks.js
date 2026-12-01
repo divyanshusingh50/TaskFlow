@@ -17,6 +17,16 @@ const taskSchema = new mongoose.Schema(
             ref: "Projects",
             required: true,
         },
+        organisationId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Organisation",
+            required: true,
+        },
+        organisationName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Users",
@@ -59,10 +69,10 @@ const taskSchema = new mongoose.Schema(
     }
 );
 
-taskSchema.index({ project: 1, status: 1 });
-taskSchema.index({ assignedTo: 1, status: 1 });
-taskSchema.index({ createdBy: 1 });
-taskSchema.index({ dueDate: 1 });
+taskSchema.index({ organisationId: 1, project: 1, status: 1 });
+taskSchema.index({ organisationId: 1, assignedTo: 1, status: 1 });
+taskSchema.index({ organisationId: 1, createdBy: 1 });
+taskSchema.index({ organisationId: 1, dueDate: 1 });
 
 taskSchema.pre("save", function () {
     if (this.isModified("status")) {
@@ -70,5 +80,5 @@ taskSchema.pre("save", function () {
     }
 });
 
-const Task = mongoose.model("Task", taskSchema);
+const Task = mongoose.models.Task || mongoose.model("Task", taskSchema);
 export default Task;

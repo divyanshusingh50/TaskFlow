@@ -1,72 +1,76 @@
 import mongoose from "mongoose";
-import { type } from "node:os";
-import bcrypt from "bcrypt"
+import bcrypt from "bcrypt";
 
-const usersSchema= new mongoose.Schema({
-    name:{
-        type:String,
-        required:true
-    
+const usersSchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        email: {
+            type: String,
+            required: true,
+            unique: true,
+            lowercase: true,
+            trim: true,
+        },
+        password: {
+            type: String,
+            required: true,
+        },
+        profileImage: {
+            type: String,
+            default: "",
+        },
+        role: {
+            type: String,
+            required: true,
+            enum: ["user", "org_admin", "admin", "super_admin"],
+            default: "user",
+        },
+        organisationId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Organisation",
+            required: true,
+        },
+        organisationName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
     },
-    email:{
-        type:String,
-        required:true,
-        unique:true
-    },
-    password:{
-        type:String,
-        required:true
-
-    },
-    profileImage:{
-        type:String,
-        default:""
-
-    },
-    role:{
-        type:String,
-        required:true,
-        enum:["user","admin"],
-        default:"user"
-    },
-    isActive:{
-        type:Boolean,
-        default:true,
-    },
-    createdAt:{
-        type: Date,
-        default:Date.now,
-    },
-    updatedAt:{
-        type:Date,
-        default:Date.now
+    {
+        timestamps: true,
     }
+);
 
-})
+usersSchema.index({ organisationId: 1, isActive: 1 });
+usersSchema.index({ organisationId: 1, name: 1 });
 
-usersSchema.pre("save", async function(){
-    const person= this;
+usersSchema.pre("save", async function () {
+    const person = this;
 
-  if (!person.isModified("password")) return;
+    if (!person.isModified("password")) return;
 
-  const salt = await bcrypt.genSalt(10);
-  person.password = await bcrypt.hash(person.password, salt);
+    const salt = await bcrypt.genSalt(10);
+    person.password = await bcrypt.hash(person.password, salt);
+});
 
+usersSchema.methods.comparePasswords = async function (candidatePassword) {
+    return bcrypt.compare(candidatePassword, this.password);
+};
 
-})
+usersSchema.methods.toJSON = function () {
+    const obj = this.toObject();
+    delete obj.password;
+    return obj;
+};
 
-usersSchema.methods.comparePasswords=async function(candidatePassowrd){
-    try{
-        const isMatch= await bcrypt.compare(candidatePassowrd,this.password);
-        return isMatch;
-    }
-    catch(e){
-        throw e;
-    }
-}
-
-
-
-const Users= mongoose.model("Users",usersSchema);
+const Users = mongoose.models.Users || mongoose.model("Users", usersSchema);
 
 export default Users;

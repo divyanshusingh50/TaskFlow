@@ -1,15 +1,111 @@
-# TaskFlow Frontend Response Models
+# TaskFlow Multi-Tenant Schema Reference
 
-Frontend response schemas derived from the Mongoose models in [`models/`](models/).
+Frontend and backend schema reference for TaskFlow's organisation-isolated MongoDB models in [`models/`](models/).
 
 ## Table of Contents
 
+- [Entity Relationships](#entity-relationships)
+- [Organisation (`Organisation`)](#organisation-organisation)
 - [User (`Users`)](#user-users)
 - [Project (`Projects`)](#project-projects)
 - [Task (`Task`)](#task-task)
 - [Comment (`Comments`)](#comment-comments)
 - [Notification (`Notification`)](#notification-notification)
-- [ActivityLog (`ActivityLog`)](#activitylog-activitylog)
+- [Activity / ActivityLog (`Activity`, `ActivityLog`)](#activity--activitylog-activity-activitylog)
+- [Organisation Ownership & Sync Rules](#organisation-ownership--sync-rules)
+
+---
+
+## Entity Relationships
+
+- `Organisation` (`_id`) is the root tenant boundary.
+- `Users.organisationId` → `Organisation._id` (required; validated active during signup & JWT auth).
+- `Projects.organisationId` → `Organisation._id` (required; derived from `req.organisationId`).
+- `Projects.owner` & `Projects.members[]` → `Users._id` (validated to belong to the same `organisationId`).
+- `Task.organisationId` → `Organisation._id` (required; derived from `Project.organisationId`).
+- `Task.project` → `Projects._id`, `Task.createdBy` / `Task.assignedTo` → `Users._id` (same organisation).
+- `Comments.organisationId` → `Organisation._id` (required; derived from `Task.organisationId`).
+- `Notification.organisationId` → `Organisation._id`, `Notification.recipient` / `Notification.userId` → `Users._id`.
+- `Activity.organisationId` & `ActivityLog.organisationId` → `Organisation._id`, `user` / `userId` → `Users._id`.
+
+---
+
+## Organisation (`Organisation`)
+
+Source schema: [`models/organisations.js`](models/organisations.js)
+Work types enum: [`constants/workTypes.js`](constants/workTypes.js)
+
+### Fields
+
+| Field | Type | Required | Default / Enum | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | — | Unique organisation identifier |
+| `name` | `string` | Yes | — | Organisation/company name (trimmed) |
+| `description` | `string` | Yes | — | Short organisation description |
+| `location.country` | `string` | Yes | — | Country |
+| `location.state` | `string` | Yes | — | State |
+| `location.city` | `string` | Yes | — | City |
+| `location.address` | `string` | No | `""` | Complete street address |
+| `workType` | `string` | Yes | `WORK_TYPE_VALUES` | `IT_SOFTWARE`, `IT_SERVICES`, `CONSULTING`, `MARKETING`, `FINANCE`, `HEALTHCARE`, `EDUCATION`, `MANUFACTURING`, `CONSTRUCTION`, `RETAIL`, `OTHER` |
+| `industry` | `string` | Yes | — | Industry |
+| `website` | `string` | No | `""` | Company website |
+| `email` | `string` | No | `""` | Official email (lowercased) |
+| `logo` | `string` | No | `""` | Logo URL |
+| `createdBy` | `ObjectId` (`Users`) | Yes | — | Creator user ID (omitted from public `GET /organisations`) |
+| `isActive` | `boolean` | No | `true` | Active flag |
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
+
+### TypeScript Interface
+
+```ts
+export type WorkType =
+  | "IT_SOFTWARE"
+  | "IT_SERVICES"
+  | "CONSULTING"
+  | "MARKETING"
+  | "FINANCE"
+  | "HEALTHCARE"
+  | "EDUCATION"
+  | "MANUFACTURING"
+  | "CONSTRUCTION"
+  | "RETAIL"
+  | "OTHER";
+
+export interface OrganisationLocation {
+  country: string;
+  state: string;
+  city: string;
+  address?: string;
+}
+
+export interface Organisation {
+  _id: string;
+  name: string;
+  description: string;
+  location: OrganisationLocation;
+  workType: WorkType;
+  industry: string;
+  website: string;
+  email: string;
+  logo: string;
+  createdBy: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PublicOrganisation = Pick<
+  Organisation,
+  "_id" | "name" | "description" | "workType" | "industry" | "logo"
+> & {
+  location: Pick<OrganisationLocation, "country" | "state" | "city">;
+};
+
+export type OrganisationSummary = Pick<
+  Organisation,
+  "_id" | "name" | "logo" | "workType" | "industry" | "isActive"
+>;
+```
 
 ---
 
@@ -17,63 +113,37 @@ Frontend response schemas derived from the Mongoose models in [`models/`](models
 
 Source schema: [`models/users.js`](models/users.js)
 
-### Fields
-
-| Field | JSON Type | Required | Default / Enum | Notes |
+| Field | Type | Required | Default / Enum | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `_id` | `string` | Auto | — | MongoDB ObjectId string |
-| `name` | `string` | Yes | — | User's display name |
-| `email` | `string` | Yes | — | Unique email address |
-| `password` | `string` | Yes (DB) | — | Bcrypt hash in DB; should not be used on the frontend |
-| `profileImage` | `string` | No | `""` | Avatar URL or path |
-| `role` | `string` | Yes | `"user"` (`"user" \| "admin"`) | Access role |
+| `_id` | `ObjectId` | Auto | — | User ID |
+| `name` | `string` | Yes | — | Display name |
+| `email` | `string` | Yes | — | Unique lowercase email |
+| `password` | `string` | Yes (DB) | — | Stripped from JSON responses via `toJSON` |
+| `profileImage` | `string` | No | `""` | Avatar URL |
+| `role` | `string` | Yes | `"user"` (`"user" \| "org_admin" \| "admin" \| "super_admin"`) | Access role |
+| `organisationId` | `ObjectId` (`Organisation`) | Yes | — | Authoritative organisation reference (indexed) |
+| `organisationName` | `string` | No | `""` | Denormalised organisation name |
 | `isActive` | `boolean` | No | `true` | Account active status |
-| `createdAt` | `string` (ISO 8601) | Auto | `Date.now` | Creation timestamp |
-| `updatedAt` | `string` (ISO 8601) | Auto | `Date.now` | Last update timestamp |
-| `__v` | `number` | Auto | `0` | Mongoose document version key |
-
-### TypeScript Interface
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
 
 ```ts
-export type UserRole = "user" | "admin";
+export type UserRole = "user" | "org_admin" | "admin" | "super_admin";
 
-export interface User {
+export interface User<TOrg = string | OrganisationSummary> {
   _id: string;
   name: string;
   email: string;
   profileImage: string;
   role: UserRole;
+  organisationId: TOrg;
+  organisationName: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-/** Lightweight reference when populated on Projects, Tasks, Comments, etc. */
 export type UserSummary = Pick<User, "_id" | "name" | "email" | "profileImage">;
 ```
-
-### Example JSON
-
-```json
-{
-  "_id": "674b1a2c9f1b2c0012345678",
-  "name": "Aarav Sharma",
-  "email": "aarav@example.com",
-  "profileImage": "",
-  "role": "user",
-  "isActive": true,
-  "createdAt": "2026-11-30T13:30:00.000Z",
-  "updatedAt": "2026-11-30T13:30:00.000Z"
-}
-```
-
-### Related Endpoints
-
-- `POST /api/auth/signup` — returns `{ message, user, token }`
-- `POST /api/auth/login` — returns `{ accessToken, user }`
-- `GET /api/auth/me` — returns `{ user }`
-- `POST /api/auth/logout` — returns `{ message }`
-- `POST /api/user` / `GET /api/user` / `PUT /api/user/:uid`
 
 ---
 
@@ -81,22 +151,18 @@ export type UserSummary = Pick<User, "_id" | "name" | "email" | "profileImage">;
 
 Source schema: [`models/projects.js`](models/projects.js)
 
-### Fields
-
-| Field | JSON Type | Required | Default / Enum | Notes |
+| Field | Type | Required | Default / Enum | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `_id` | `string` | Auto | — | MongoDB ObjectId string |
-| `name` | `string` | Yes | — | Trimmed project name |
-| `description` | `string` | Yes | — | Trimmed project description |
-| `owner` | `string \| UserSummary` | Yes | — | `Users` ObjectId (or populated user object) |
-| `members` | `(string \| UserSummary)[]` | No | `[]` | Array of `Users` ObjectIds (or populated user objects) |
-| `color` | `string` | No | `"#3B82F6"` | Hex color code for UI badge/card |
-| `status` | `string` | No | `"active"` (`"active" \| "archived"`) | Project lifecycle state |
-| `createdAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `updatedAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `__v` | `number` | Auto | `0` | Mongoose document version key |
-
-### TypeScript Interface
+| `_id` | `ObjectId` | Auto | — | Project ID |
+| `name` | `string` | Yes | — | Project name |
+| `description` | `string` | Yes | — | Description |
+| `organisationId` | `ObjectId` (`Organisation`) | Yes | — | Owning organisation (derived from `req.organisationId`, indexed) |
+| `organisationName` | `string` | No | `""` | Optional denormalised organisation name |
+| `owner` | `ObjectId` (`Users`) | Yes | — | Project owner within same organisation |
+| `members` | `ObjectId[]` (`Users`) | No | `[]` | Members validated within same organisation |
+| `color` | `string` | No | `"#3B82F6"` | Hex color |
+| `status` | `string` | No | `"active"` (`"active" \| "archived"`) | Project status |
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
 
 ```ts
 export type ProjectStatus = "active" | "archived";
@@ -105,6 +171,8 @@ export interface Project<TOwner = string, TMember = string> {
   _id: string;
   name: string;
   description: string;
+  organisationId: string;
+  organisationName: string;
   owner: TOwner;
   members: TMember[];
   color: string;
@@ -112,8 +180,6 @@ export interface Project<TOwner = string, TMember = string> {
   createdAt: string;
   updatedAt: string;
 }
-
-export type PopulatedProject = Project<UserSummary, UserSummary>;
 
 export interface ProjectSummary {
   _id: string;
@@ -123,71 +189,29 @@ export interface ProjectSummary {
 }
 ```
 
-### Example JSON (Populated)
-
-```json
-{
-  "_id": "674b1b109f1b2c0012345680",
-  "name": "TaskFlow Web App",
-  "description": "Frontend and API integration for TaskFlow",
-  "owner": {
-    "_id": "674b1a2c9f1b2c0012345678",
-    "name": "Aarav Sharma",
-    "email": "aarav@example.com",
-    "profileImage": ""
-  },
-  "members": [
-    {
-      "_id": "674b1a2c9f1b2c0012345679",
-      "name": "Priya Verma",
-      "email": "priya@example.com",
-      "profileImage": ""
-    }
-  ],
-  "color": "#3B82F6",
-  "status": "active",
-  "createdAt": "2026-11-30T13:35:00.000Z",
-  "updatedAt": "2026-11-30T13:35:00.000Z"
-}
-```
-
-### Related Endpoints
-
-- `POST /api/projects` — Create project
-- `GET /api/projects` — Get user's projects
-- `GET /api/projects/:id` — Get project details
-- `PUT /api/projects/:id` — Update project
-- `DELETE /api/projects/:id` — Delete project
-- `POST /api/projects/:id/members` — Add member
-- `DELETE /api/projects/:id/members/:userId` — Remove member
-
 ---
 
 ## Task (`Task`)
 
 Source schema: [`models/tasks.js`](models/tasks.js)
 
-### Fields
-
-| Field | JSON Type | Required | Default / Enum | Notes |
+| Field | Type | Required | Default / Enum | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `_id` | `string` | Auto | — | MongoDB ObjectId string |
-| `title` | `string` | Yes | — | Trimmed task title |
-| `description` | `string` | Yes | — | Trimmed task description |
-| `project` | `string \| ProjectSummary` | Yes | — | `Projects` ObjectId (or populated project object) |
-| `createdBy` | `string \| UserSummary` | Yes | — | `Users` ObjectId of creator (or populated user object) |
-| `assignedTo` | `string \| UserSummary \| null` | No | `null` | `Users` ObjectId of assignee (or `null` if unassigned) |
-| `status` | `string` | No | `"todo"` (`"todo" \| "inProgress" \| "Completed"`) | Current task workflow state |
-| `priority` | `string` | No | `"medium"` (`"low" \| "medium" \| "high"`) | Task priority level |
-| `dueDate` | `string \| null` (ISO 8601) | No | `null` | Task deadline |
-| `completedAt` | `string \| null` (ISO 8601) | No | `null` | Set automatically when `status` becomes `"Completed"` via `save` |
-| `tags` | `string[]` | No | `[]` | Task labels |
+| `_id` | `ObjectId` | Auto | — | Task ID |
+| `title` | `string` | Yes | — | Title |
+| `description` | `string` | Yes | — | Description |
+| `project` | `ObjectId` (`Projects`) | Yes | — | Parent project in same organisation |
+| `organisationId` | `ObjectId` (`Organisation`) | Yes | — | Inherited from `Project.organisationId` (indexed) |
+| `organisationName` | `string` | No | `""` | Optional denormalised organisation name |
+| `createdBy` | `ObjectId` (`Users`) | Yes | — | Creator |
+| `assignedTo` | `ObjectId \| null` (`Users`) | No | `null` | Assignee in same organisation |
+| `status` | `string` | No | `"todo"` (`"todo" \| "inProgress" \| "Completed"`) | Workflow status |
+| `priority` | `string` | No | `"medium"` (`"low" \| "medium" \| "high"`) | Priority |
+| `dueDate` | `Date \| null` | No | `null` | Deadline |
+| `completedAt` | `Date \| null` | No | `null` | Auto-set when `status === "Completed"` |
+| `tags` | `string[]` | No | `[]` | Labels |
 | `isArchived` | `boolean` | No | `false` | Archive flag |
-| `createdAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `updatedAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `__v` | `number` | Auto | `0` | Mongoose document version key |
-
-### TypeScript Interface
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
 
 ```ts
 export type TaskStatus = "todo" | "inProgress" | "Completed";
@@ -198,6 +222,8 @@ export interface Task<TProject = string, TUser = string> {
   title: string;
   description: string;
   project: TProject;
+  organisationId: string;
+  organisationName: string;
   createdBy: TUser;
   assignedTo: TUser | null;
   status: TaskStatus;
@@ -210,8 +236,6 @@ export interface Task<TProject = string, TUser = string> {
   updatedAt: string;
 }
 
-export type PopulatedTask = Task<ProjectSummary, UserSummary>;
-
 export interface TaskRef {
   _id: string;
   title: string;
@@ -219,110 +243,34 @@ export interface TaskRef {
 }
 ```
 
-### Example JSON (Populated)
-
-```json
-{
-  "_id": "674b1c059f1b2c0012345690",
-  "title": "Build task status badge",
-  "description": "Display status and priority badges on task cards",
-  "project": {
-    "_id": "674b1b109f1b2c0012345680",
-    "name": "TaskFlow Web App",
-    "color": "#3B82F6",
-    "status": "active"
-  },
-  "createdBy": {
-    "_id": "674b1a2c9f1b2c0012345678",
-    "name": "Aarav Sharma",
-    "email": "aarav@example.com",
-    "profileImage": ""
-  },
-  "assignedTo": {
-    "_id": "674b1a2c9f1b2c0012345679",
-    "name": "Priya Verma",
-    "email": "priya@example.com",
-    "profileImage": ""
-  },
-  "status": "inProgress",
-  "priority": "high",
-  "dueDate": "2026-12-05T18:30:00.000Z",
-  "completedAt": null,
-  "tags": ["frontend", "ui"],
-  "isArchived": false,
-  "createdAt": "2026-11-30T13:40:00.000Z",
-  "updatedAt": "2026-11-30T13:42:00.000Z"
-}
-```
-
-### Related Endpoints
-
-- `POST /api/tasks` — Create task
-- `GET /api/tasks` — Get tasks
-- `GET /api/tasks/:id` — Get task details
-- `PUT /api/tasks/:id` — Update task
-- `DELETE /api/tasks/:id` — Delete task
-- `PATCH /api/tasks/:id/status` — Update status
-- `PATCH /api/tasks/:id/assign` — Assign task
-
 ---
 
 ## Comment (`Comments`)
 
 Source schema: [`models/comments.js`](models/comments.js)
 
-### Fields
-
-| Field | JSON Type | Required | Default / Enum | Notes |
+| Field | Type | Required | Default | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `_id` | `string` | Auto | — | MongoDB ObjectId string |
-| `task` | `string \| TaskRef` | Yes | — | `Task` ObjectId (or populated task summary) |
-| `user` | `string \| UserSummary` | Yes | — | `Users` ObjectId of author (or populated user object) |
-| `message` | `string` | Yes | — | Trimmed comment text |
-| `isEdited` | `boolean` | No | `false` | Indicates if the comment has been edited |
-| `createdAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `updatedAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `__v` | `number` | Auto | `0` | Mongoose document version key |
-
-### TypeScript Interface
+| `_id` | `ObjectId` | Auto | — | Comment ID |
+| `task` | `ObjectId` (`Task`) | Yes | — | Parent task |
+| `organisationId` | `ObjectId` (`Organisation`) | Yes | — | Inherited from `Task.organisationId` (indexed) |
+| `user` | `ObjectId` (`Users`) | Yes | — | Comment author |
+| `message` | `string` | Yes | — | Comment text |
+| `isEdited` | `boolean` | No | `false` | Edit flag |
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
 
 ```ts
-export interface Comment<TTask = string, TUser = string> {
+export interface Comment<TTask = string, TUser = UserSummary> {
   _id: string;
   task: TTask;
+  organisationId: string;
   user: TUser;
   message: string;
   isEdited: boolean;
   createdAt: string;
   updatedAt: string;
 }
-
-export type PopulatedComment = Comment<string, UserSummary>;
 ```
-
-### Example JSON (Populated User)
-
-```json
-{
-  "_id": "674b1d209f1b2c00123456a1",
-  "task": "674b1c059f1b2c0012345690",
-  "user": {
-    "_id": "674b1a2c9f1b2c0012345679",
-    "name": "Priya Verma",
-    "email": "priya@example.com",
-    "profileImage": ""
-  },
-  "message": "Status badge variants are ready for review.",
-  "isEdited": false,
-  "createdAt": "2026-11-30T13:45:00.000Z",
-  "updatedAt": "2026-11-30T13:45:00.000Z"
-}
-```
-
-### Related Endpoints
-
-- `POST /api/tasks/:id/comments` — Add comment
-- `GET /api/tasks/:id/comments` — Get comments
 
 ---
 
@@ -330,33 +278,20 @@ export type PopulatedComment = Comment<string, UserSummary>;
 
 Source schema: [`models/notifications.js`](models/notifications.js)
 
-### Fields
-
-| Field | JSON Type | Required | Default / Enum | Notes |
+| Field | Type | Required | Default / Enum | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `_id` | `string` | Auto | — | MongoDB ObjectId string |
-| `recipient` | `string \| UserSummary` | Yes | — | `Users` ObjectId of receiving user |
-| `sender` | `string \| UserSummary \| null` | No | `null` | `Users` ObjectId of triggering user |
-| `task` | `string \| TaskRef \| null` | No | `null` | Related `Task` ObjectId (if applicable) |
-| `project` | `string \| ProjectSummary \| null` | No | `null` | Related `Projects` ObjectId (if applicable) |
-| `type` | `string` | Yes | See enum below | Notification category |
-| `message` | `string` | Yes | — | Trimmed human-readable notification message |
+| `_id` | `ObjectId` | Auto | — | Notification ID |
+| `recipient` | `ObjectId` (`Users`) | Yes | — | Recipient user |
+| `userId` | `ObjectId` (`Users`) | No | Synced with `recipient` | Kept synchronised in `pre("validate")` |
+| `organisationId` | `ObjectId` (`Organisation`) | Yes | — | Owning organisation (indexed) |
+| `sender` | `ObjectId \| null` (`Users`) | No | `null` | Sender user |
+| `task` | `ObjectId \| null` (`Task`) | No | `null` | Related task |
+| `project` | `ObjectId \| null` (`Projects`) | No | `null` | Related project |
+| `type` | `string` | Yes | `task_assigned \| task_updated \| task_completed \| comment_added \| project_member_added \| project_member_removed` | Type |
+| `message` | `string` | Yes | — | Message |
 | `isRead` | `boolean` | No | `false` | Read status |
-| `readAt` | `string \| null` (ISO 8601) | No | `null` | Timestamp when marked as read |
-| `createdAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `updatedAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `__v` | `number` | Auto | `0` | Mongoose document version key |
-
-#### `type` Enum Values
-
-- `"task_assigned"`
-- `"task_updated"`
-- `"task_completed"`
-- `"comment_added"`
-- `"project_member_added"`
-- `"project_member_removed"`
-
-### TypeScript Interface
+| `readAt` | `Date \| null` | No | `null` | Read timestamp |
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
 
 ```ts
 export type NotificationType =
@@ -368,12 +303,14 @@ export type NotificationType =
   | "project_member_removed";
 
 export interface Notification<
-  TUser = string,
-  TTask = string,
-  TProject = string
+  TUser = UserSummary,
+  TTask = TaskRef,
+  TProject = ProjectSummary
 > {
   _id: string;
-  recipient: TUser;
+  recipient: string;
+  userId: string;
+  organisationId: string;
   sender: TUser | null;
   task: TTask | null;
   project: TProject | null;
@@ -384,160 +321,33 @@ export interface Notification<
   createdAt: string;
   updatedAt: string;
 }
-
-export type PopulatedNotification = Notification<
-  UserSummary,
-  TaskRef,
-  ProjectSummary
->;
 ```
-
-### Example JSON (Populated)
-
-```json
-{
-  "_id": "674b1e109f1b2c00123456b2",
-  "recipient": "674b1a2c9f1b2c0012345679",
-  "sender": {
-    "_id": "674b1a2c9f1b2c0012345678",
-    "name": "Aarav Sharma",
-    "email": "aarav@example.com",
-    "profileImage": ""
-  },
-  "task": {
-    "_id": "674b1c059f1b2c0012345690",
-    "title": "Build task status badge",
-    "status": "inProgress"
-  },
-  "project": {
-    "_id": "674b1b109f1b2c0012345680",
-    "name": "TaskFlow Web App",
-    "color": "#3B82F6",
-    "status": "active"
-  },
-  "type": "task_assigned",
-  "message": "Aarav Sharma assigned you to \"Build task status badge\"",
-  "isRead": false,
-  "readAt": null,
-  "createdAt": "2026-11-30T13:50:00.000Z",
-  "updatedAt": "2026-11-30T13:50:00.000Z"
-}
-```
-
-### Related Endpoints
-
-- `GET /api/notifications` — Get notifications
-- `PATCH /api/notifications/:id/read` — Mark as read
 
 ---
 
-## ActivityLog (`ActivityLog`)
+## Activity / ActivityLog (`Activity`, `ActivityLog`)
 
-Source schema: [`models/activitylogs.js`](models/activitylogs.js)
+Source schemas: [`models/activity.js`](models/activity.js), [`models/activitylogs.js`](models/activitylogs.js)
 
-### Fields
-
-| Field | JSON Type | Required | Default / Enum | Notes |
+| Field | Type | Required | Default / Enum | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `_id` | `string` | Auto | — | MongoDB ObjectId string |
-| `user` | `string \| UserSummary` | Yes | — | `Users` ObjectId of actor |
-| `project` | `string \| ProjectSummary \| null` | No | `null` | Related `Projects` ObjectId |
-| `task` | `string \| TaskRef \| null` | No | `null` | Related `Task` ObjectId |
-| `action` | `string` | Yes | See enum below | Action performed |
-| `entityType` | `string` | No | `"project" \| "task" \| "comment" \| "member"` | Target entity category |
-| `description` | `string` | Yes | — | Trimmed human-readable activity summary |
-| `metadata` | `Record<string, unknown>` | No | `{}` | Arbitrary structured context (e.g., status change) |
-| `createdAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `updatedAt` | `string` (ISO 8601) | Auto | — | Managed by Mongoose `timestamps` |
-| `__v` | `number` | Auto | `0` | Mongoose document version key |
+| `_id` | `ObjectId` | Auto | — | Activity ID |
+| `user` | `ObjectId` (`Users`) | Yes | — | Actor user |
+| `userId` | `ObjectId` (`Users`) | No | Synced with `user` | Kept synchronised in `pre("validate")` |
+| `organisationId` | `ObjectId` (`Organisation`) | Yes | — | Owning organisation (indexed) |
+| `project` | `ObjectId \| null` (`Projects`) | No | `null` | Related project |
+| `task` | `ObjectId \| null` (`Task`) | No | `null` | Related task |
+| `action` | `string` | Yes | `created \| updated \| deleted \| completed \| assigned \| status_changed \| commented \| member_added \| member_removed` | Action |
+| `entityType` | `string` | No | `project \| task \| comment \| member` | Entity category |
+| `description` | `string` | Yes | — | Activity description |
+| `metadata` | `Mixed` | No | `{}` | Extra context |
+| `createdAt` / `updatedAt` | `Date` | Auto | — | Mongoose `timestamps` |
 
-#### `action` Enum Values
+---
 
-- `"created"`
-- `"updated"`
-- `"deleted"`
-- `"completed"`
-- `"assigned"`
-- `"status_changed"`
-- `"commented"`
-- `"member_added"`
-- `"member_removed"`
+## Organisation Ownership & Sync Rules
 
-### TypeScript Interface
-
-```ts
-export type ActivityAction =
-  | "created"
-  | "updated"
-  | "deleted"
-  | "completed"
-  | "assigned"
-  | "status_changed"
-  | "commented"
-  | "member_added"
-  | "member_removed";
-
-export type ActivityEntityType = "project" | "task" | "comment" | "member";
-
-export interface ActivityLog<
-  TUser = string,
-  TProject = string,
-  TTask = string
-> {
-  _id: string;
-  user: TUser;
-  project: TProject | null;
-  task: TTask | null;
-  action: ActivityAction;
-  entityType?: ActivityEntityType;
-  description: string;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type PopulatedActivityLog = ActivityLog<
-  UserSummary,
-  ProjectSummary,
-  TaskRef
->;
-```
-
-### Example JSON (Populated)
-
-```json
-{
-  "_id": "674b1f009f1b2c00123456c3",
-  "user": {
-    "_id": "674b1a2c9f1b2c0012345679",
-    "name": "Priya Verma",
-    "email": "priya@example.com",
-    "profileImage": ""
-  },
-  "project": {
-    "_id": "674b1b109f1b2c0012345680",
-    "name": "TaskFlow Web App",
-    "color": "#3B82F6",
-    "status": "active"
-  },
-  "task": {
-    "_id": "674b1c059f1b2c0012345690",
-    "title": "Build task status badge",
-    "status": "inProgress"
-  },
-  "action": "status_changed",
-  "entityType": "task",
-  "description": "Changed task status from todo to inProgress",
-  "metadata": {
-    "previousStatus": "todo",
-    "newStatus": "inProgress"
-  },
-  "createdAt": "2026-11-30T13:55:00.000Z",
-  "updatedAt": "2026-11-30T13:55:00.000Z"
-}
-```
-
-### Related Endpoints
-
-- `GET /api/activity` — Activity history
-- `GET /api/dashboard/summary` — Uses recent `ActivityLog` records alongside `Projects`, `Task`, and `Notification` counts
+1. `organisationId` (`ObjectId`) is the single source of truth for all queries and access checks.
+2. Client-supplied `organisationId` and `organisationName` fields are stripped from write requests on projects, tasks, users, comments, and activities.
+3. Tasks inherit `organisationId` from `Project`; comments inherit `organisationId` from `Task`.
+4. Renaming an organisation via `PUT /organisations/:id` triggers `syncOrganisationName()` to update `organisationName` across `Users`, `Projects`, and `Task`.

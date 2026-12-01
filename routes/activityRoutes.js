@@ -1,15 +1,20 @@
 import express from "express";
-import mongoose from "mongoose";
 import Activity from "../models/activity.js";
+import { jwtAUthMiddleware } from "../middleware/authMiddleware.js";
+import {
+    assertUsersInOrg,
+    findProjectInOrg,
+    findTaskInOrg,
+    orgScope,
+} from "../middleware/orgMiddleware.js";
 
 const router = express.Router();
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 
-/**
- * Queries paginated activity records sorted newest-first with populated refs.
- */
+router.use(jwtAUthMiddleware);
+
 async function fetchActivities(filter, query = {}) {
     const page = Math.max(1, parseInt(query.page, 10) || 1);
     const limit = Math.min(MAX_LIMIT, Math.max(1, parseInt(query.limit, 10) || DEFAULT_LIMIT));
@@ -37,29 +42,42 @@ async function fetchActivities(filter, query = {}) {
     };
 }
 
-// Create an activity entry
+// Create an activity entry within the authenticated user's organisation
 router.post("/", async (req, res) => {
     try {
-        const { user, project, task, action, entityType, description, metadata } = req.body;
+        const { project, task, action, entityType, description, metadata } = req.body;
 
-        if (!user || !action || !description) {
-            return res.status(400).json({ message: "user, action, and description are required", data: null });
+        if (!action || !description) {
+            return res.status(400).json({
+                message: "action and description are required",
+                data: null,
+            });
         }
 
-        if (!mongoose.Types.ObjectId.isValid(user)) {
-            return res.status(400).json({ message: "Invalid user id", data: null });
+        if (project) {
+            const projectCheck = await findProjectInOrg(project, req.organisationId);
+            if (projectCheck.errorStatus) {
+                return res.status(projectCheck.errorStatus).json({
+                    message: projectCheck.message,
+                    data: null,
+                });
+            }
         }
 
-        if (project && !mongoose.Types.ObjectId.isValid(project)) {
-            return res.status(400).json({ message: "Invalid project id", data: null });
-        }
-
-        if (task && !mongoose.Types.ObjectId.isValid(task)) {
-            return res.status(400).json({ message: "Invalid task id", data: null });
+        if (task) {
+            const taskCheck = await findTaskInOrg(task, req.organisationId);
+            if (taskCheck.errorStatus) {
+                return res.status(taskCheck.errorStatus).json({
+                    message: taskCheck.message,
+                    data: null,
+                });
+            }
         }
 
         const newActivity = new Activity({
-            user,
+            user: req.user.id,
+            userId: req.user.id,
+            organisationId: req.organisationId,
             project: project || null,
             task: task || null,
             action,
@@ -74,12 +92,11 @@ router.post("/", async (req, res) => {
         if (e.name === "ValidationError") {
             return res.status(400).json({ message: e.message, data: null });
         }
-        console.log(e);
         return res.status(500).json({ message: "Internal server error", data: null });
     }
 });
 
-// Get activity history (supports filtering by userId, projectId, taskId, action, entityType)
+// Get activity history strictly scoped to the authenticated user's organisation
 router.get("/", async (req, res) => {
     try {
         const userId = req.query.userId || req.query.user;
@@ -87,18 +104,37 @@ router.get("/", async (req, res) => {
         const taskId = req.query.taskId || req.query.task;
         const { action, entityType } = req.query;
 
-        const idChecks = [
-            ["userId", userId],
-            ["projectId", projectId],
-            ["taskId", taskId],
-        ];
-        for (const [label, value] of idChecks) {
-            if (value && !mongoose.Types.ObjectId.isValid(value)) {
-                return res.status(400).json({ message: `Invalid ${label}`, data: null });
+        if (userId) {
+            const userCheck = await assertUsersInOrg(userId, req.organisationId);
+            if (userCheck.errorStatus) {
+                return res.status(userCheck.errorStatus).json({
+                    message: userCheck.message,
+                    data: null,
+                });
             }
         }
 
-        const filter = {};
+        if (projectId) {
+            const projectCheck = await findProjectInOrg(projectId, req.organisationId);
+            if (projectCheck.errorStatus) {
+                return res.status(projectCheck.errorStatus).json({
+                    message: projectCheck.message,
+                    data: null,
+                });
+            }
+        }
+
+        if (taskId) {
+            const taskCheck = await findTaskInOrg(taskId, req.organisationId);
+            if (taskCheck.errorStatus) {
+                return res.status(taskCheck.errorStatus).json({
+                    message: taskCheck.message,
+                    data: null,
+                });
+            }
+        }
+
+        const filter = orgScope(req);
         if (userId) filter.user = userId;
         if (projectId) filter.project = projectId;
         if (taskId) filter.task = taskId;
@@ -111,45 +147,55 @@ router.get("/", async (req, res) => {
             ...result,
         });
     } catch (e) {
-        console.log(e);
         return res.status(500).json({ message: "Internal server error", data: null });
     }
 });
 
-// Get activity history for a specific project
 router.get("/project/:projectId", async (req, res) => {
     try {
-        const { projectId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(projectId)) {
-            return res.status(400).json({ message: "Invalid projectId", data: null });
+        const projectCheck = await findProjectInOrg(
+            req.params.projectId,
+            req.organisationId
+        );
+        if (projectCheck.errorStatus) {
+            return res.status(projectCheck.errorStatus).json({
+                message: projectCheck.message,
+                data: null,
+            });
         }
 
-        const result = await fetchActivities({ project: projectId }, req.query);
+        const result = await fetchActivities(
+            orgScope(req, { project: projectCheck.project._id }),
+            req.query
+        );
         return res.status(200).json({
             message: "Project activity fetched",
             ...result,
         });
     } catch (e) {
-        console.log(e);
         return res.status(500).json({ message: "Internal server error", data: null });
     }
 });
 
-// Get activity history for a specific task
 router.get("/task/:taskId", async (req, res) => {
     try {
-        const { taskId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(taskId)) {
-            return res.status(400).json({ message: "Invalid taskId", data: null });
+        const taskCheck = await findTaskInOrg(req.params.taskId, req.organisationId);
+        if (taskCheck.errorStatus) {
+            return res.status(taskCheck.errorStatus).json({
+                message: taskCheck.message,
+                data: null,
+            });
         }
 
-        const result = await fetchActivities({ task: taskId }, req.query);
+        const result = await fetchActivities(
+            orgScope(req, { task: taskCheck.task._id }),
+            req.query
+        );
         return res.status(200).json({
             message: "Task activity fetched",
             ...result,
         });
     } catch (e) {
-        console.log(e);
         return res.status(500).json({ message: "Internal server error", data: null });
     }
 });

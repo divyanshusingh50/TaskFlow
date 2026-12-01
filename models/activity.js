@@ -7,6 +7,16 @@ const activitySchema = new mongoose.Schema(
             ref: "Users",
             required: true,
         },
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Users",
+            default: null,
+        },
+        organisationId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Organisation",
+            required: true,
+        },
         project: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Projects",
@@ -51,9 +61,19 @@ const activitySchema = new mongoose.Schema(
     }
 );
 
-activitySchema.index({ project: 1, createdAt: -1 });
-activitySchema.index({ user: 1, createdAt: -1 });
-activitySchema.index({ task: 1, createdAt: -1 });
+activitySchema.index({ organisationId: 1, createdAt: -1 });
+activitySchema.index({ organisationId: 1, project: 1, createdAt: -1 });
+activitySchema.index({ organisationId: 1, user: 1, createdAt: -1 });
+activitySchema.index({ organisationId: 1, task: 1, createdAt: -1 });
+
+activitySchema.pre("validate", function () {
+    if (!this.user && this.userId) {
+        this.user = this.userId;
+    }
+    if (!this.userId && this.user) {
+        this.userId = this.user;
+    }
+});
 
 const Activity = mongoose.models.Activity || mongoose.model("Activity", activitySchema);
 
