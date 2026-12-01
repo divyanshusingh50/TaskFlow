@@ -4,8 +4,10 @@ import db from "./config/db.js"
 import dotenv from "dotenv";
 import UserRouter from './routes/usersRoutes.js'
 import AuthRouter from "./routes/authRoutes.js"
-import ProjectRouter from "./models/projects.js";
-import TaskRouter from "./models/tasks.js"
+import ProjectRouter from "./routes/projectsRoutes.js";
+import TaskRouter from "./routes/taskRoutes.js"
+import CommentRouter from "./routes/commentRoutes.js"
+import ActivityRouter from "./routes/activityRoutes.js"
 import passport from "./passport.js";
 
 dotenv.config();
@@ -32,9 +34,10 @@ app.get("/health",(req,res)=>{
 
 app.use('/api/user',UserRouter);
 app.use('/api/auth',AuthRouter);
-app.use('/api/profile',ProjectRouter)
-
-
+app.use('/api/projects',ProjectRouter)
+app.use('/api/tasks',TaskRouter)
+app.use('/api/comments',CommentRouter)
+app.use('/api/activity',ActivityRouter)
 
 
 app.listen(process.env.PORT)
