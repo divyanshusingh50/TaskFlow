@@ -60,8 +60,8 @@ All routes require Bearer authentication and enforce `organisationId: req.organi
 | Method | Endpoint | Request | Response |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/projects` | Body: `{ name, description, owner?, members?, color?, status? }` (`owner` & `members` validated in org) | `200`: `{ message: "Project Saved", data: Project }` |
-| `GET` | `/api/projects` | — | `200`: `{ message: "Projects List", data: Project[] }` |
-| `GET` | `/api/projects/:id` | Param: `id` | `200`: `{ message: "Project fethched", data: Project }` |
+| `GET` | `/api/projects` | — (returns projects in `req.organisationId` where user is `owner` or in `members`) | `200`: `{ message: "Projects List", data: Project[] }` |
+| `GET` | `/api/projects/:id` | Param: `id` (accessible only to `owner` or `members` in `req.organisationId`) | `200`: `{ message: "Project fethched", data: Project }` |
 | `PUT` | `/api/projects/:id` | Param: `id`, Body: partial fields | `200`: `{ message: "Project updated", data: Project }` |
 | `DELETE` | `/api/projects/:id` | Param: `id` | `200`: `{ message: "Project deleted", data: Project }` |
 | `POST` | `/api/projects/:id/members` | Param: `id`, Body: `{ userId }` (user must belong to same org) | `200`: `{ message: "Member added", data: Project }` |
@@ -76,8 +76,8 @@ All routes require Bearer authentication and enforce `organisationId: req.organi
 | Method | Endpoint | Request | Response |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/tasks` | Body: `{ title, description, project, assignedTo?, status?, priority?, dueDate?, tags? }` (`organisationId` inherited from `project`) | `200`: `{ message: "Task Created", data: Task }` |
-| `GET` | `/api/tasks` | Query: `?project=&status=&priority=&assignedTo=&isArchived=` | `200`: `{ message: "Tasks Fetched", data: Task[] }` |
-| `GET` | `/api/tasks/:id` | Param: `id` | `200`: `{ message: "Task fethched", data: Task }` |
+| `GET` | `/api/tasks` | Query: `?project=&status=&priority=&assignedTo=&isArchived=` (returns tasks in `req.organisationId` where user is `createdBy` or `assignedTo`) | `200`: `{ message: "Tasks Fetched", data: Task[] }` |
+| `GET` | `/api/tasks/:id` | Param: `id` (accessible only to `createdBy` or `assignedTo` in `req.organisationId`) | `200`: `{ message: "Task fethched", data: Task }` |
 | `PUT` | `/api/tasks/:id` | Param: `id`, Body: partial fields | `200`: `{ message: "task updated", data: Task }` |
 | `DELETE` | `/api/tasks/:id` | Param: `id` | `200`: `{ message: "task deleted", data: Task }` |
 | `PATCH` | `/api/tasks/:id/status` | Param: `id`, Body: `{ status: "todo" \| "inProgress" \| "Completed" }` | `200`: `{ message: "Task status updated", data: Task }` |

@@ -11,6 +11,7 @@ import {
     orgScope,
     requireRoles,
     stripClientOrgFields,
+    taskAccessFilter,
 } from "../middleware/orgMiddleware.js";
 
 const router = express.Router();
@@ -90,7 +91,7 @@ router.post("/", requireRoles(...ADMIN_ROLES), async (req, res) => {
 
 router.get("/", async (req, res) => {
     try {
-        const filter = orgScope(req);
+        const filter = taskAccessFilter(req);
         const { project, status, priority, assignedTo, isArchived } = req.query;
 
         if (project) {
@@ -123,12 +124,15 @@ router.get("/", async (req, res) => {
 
 router.get("/:id", async (req, res) => {
     try {
-        const { errorStatus, message, task } = await findTaskInOrg(
-            req.params.id,
-            req.organisationId
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ message: "Invalid task id", data: null });
+        }
+
+        const task = await Task.findOne(
+            taskAccessFilter(req, { _id: req.params.id })
         );
-        if (errorStatus) {
-            return res.status(errorStatus).json({ message, data: null });
+        if (!task) {
+            return res.status(404).json({ message: "Task not found", data: null });
         }
 
         await task.populate("project", "name color status");
@@ -237,12 +241,15 @@ router.patch("/:id/status", async (req, res) => {
             });
         }
 
-        const { errorStatus, message, task } = await findTaskInOrg(
-            req.params.id,
-            req.organisationId
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ message: "Invalid task id", data: null });
+        }
+
+        const task = await Task.findOne(
+            taskAccessFilter(req, { _id: req.params.id })
         );
-        if (errorStatus) {
-            return res.status(errorStatus).json({ message, data: null });
+        if (!task) {
+            return res.status(404).json({ message: "Task not found", data: null });
         }
 
         const previousStatus = task.status;

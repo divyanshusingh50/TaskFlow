@@ -37,6 +37,28 @@ export function orgScope(req, extra = {}) {
 }
 
 /**
+ * Restricts project queries to the user's organisation AND projects where
+ * the user is either the creator (owner) or a project member.
+ */
+export function projectAccessFilter(req, extra = {}) {
+    return orgScope(req, {
+        ...extra,
+        $or: [{ owner: req.user._id }, { members: req.user._id }],
+    });
+}
+
+/**
+ * Restricts task queries to the user's organisation AND tasks where
+ * the user is either the creator (createdBy) or the assignee (assignedTo).
+ */
+export function taskAccessFilter(req, extra = {}) {
+    return orgScope(req, {
+        ...extra,
+        $or: [{ createdBy: req.user._id }, { assignedTo: req.user._id }],
+    });
+}
+
+/**
  * Strips client-supplied organisation fields so ownership cannot be spoofed.
  */
 export function stripClientOrgFields(body = {}) {

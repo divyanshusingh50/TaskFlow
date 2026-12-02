@@ -8,6 +8,7 @@ import {
     isValidObjectId,
     logActivity,
     orgScope,
+    projectAccessFilter,
     requireRoles,
     stripClientOrgFields,
 } from "../middleware/orgMiddleware.js";
@@ -71,7 +72,7 @@ router.post("/", requireRoles(...ADMIN_ROLES), async (req, res) => {
 
 router.get("/", async (req, res) => {
     try {
-        const projects = await Project.find(orgScope(req))
+        const projects = await Project.find(projectAccessFilter(req))
             .populate("owner", "name email profileImage")
             .populate("members", "name email profileImage")
             .sort({ createdAt: -1 });
@@ -84,12 +85,15 @@ router.get("/", async (req, res) => {
 
 router.get("/:id", async (req, res) => {
     try {
-        const { errorStatus, message, project } = await findProjectInOrg(
-            req.params.id,
-            req.organisationId
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ message: "Invalid project id", data: null });
+        }
+
+        const project = await Project.findOne(
+            projectAccessFilter(req, { _id: req.params.id })
         );
-        if (errorStatus) {
-            return res.status(errorStatus).json({ message, data: null });
+        if (!project) {
+            return res.status(404).json({ message: "Project not found", data: null });
         }
 
         await project.populate("owner", "name email profileImage");

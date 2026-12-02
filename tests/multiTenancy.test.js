@@ -242,10 +242,40 @@ describe("TaskFlow Organisation Multi-Tenancy", () => {
 
         const projectId = created.json.data._id;
 
-        // Org A member and admin see it
-        const listA = await api("/api/projects", { token: orgA.memberToken });
-        assert.equal(listA.status, 200);
-        assert.equal(listA.json.data.length, 1);
+        // Creator (owner) sees it
+        const listOwner = await api("/api/projects", { token: orgA.orgAdminToken });
+        assert.equal(listOwner.status, 200);
+        assert.equal(listOwner.json.data.length, 1);
+
+        // Same-org non-member cannot see it until added as a member
+        const listNonMember = await api("/api/projects", { token: orgA.memberToken });
+        assert.equal(listNonMember.status, 200);
+        assert.equal(listNonMember.json.data.length, 0);
+        assert.equal(
+            (await api(`/api/projects/${projectId}`, { token: orgA.memberToken })).status,
+            404
+        );
+
+        // Once added as a member, same-org member sees it on list and detail endpoints
+        const added = await api(`/api/projects/${projectId}/members`, {
+            method: "POST",
+            token: orgA.orgAdminToken,
+            body: { userId: orgA.member._id.toString() },
+        });
+        assert.equal(added.status, 200);
+
+        const listMember = await api("/api/projects", { token: orgA.memberToken });
+        assert.equal(listMember.status, 200);
+        assert.equal(listMember.json.data.length, 1);
+        assert.equal(
+            (await api(`/api/projects/${projectId}`, { token: orgA.memberToken })).status,
+            200
+        );
+
+        // Another same-org user who is neither creator nor member still does not see it
+        const listOtherSameOrg = await api("/api/projects", { token: orgA.superToken });
+        assert.equal(listOtherSameOrg.status, 200);
+        assert.equal(listOtherSameOrg.json.data.length, 0);
 
         // Org B cannot list, view, update, or delete Org A's project
         const listB = await api("/api/projects", { token: orgB.orgAdminToken });
@@ -359,7 +389,7 @@ describe("TaskFlow Organisation Multi-Tenancy", () => {
             404
         );
 
-        // Same-org member can update status
+        // Same-org member can update status of task assigned to them
         const statusRes = await api(`/api/tasks/${taskId}/status`, {
             method: "PATCH",
             token: orgA.memberToken,
@@ -368,6 +398,60 @@ describe("TaskFlow Organisation Multi-Tenancy", () => {
         assert.equal(statusRes.status, 200);
         assert.equal(statusRes.json.data.status, "Completed");
         assert.ok(statusRes.json.data.completedAt);
+
+        // Second task created by orgAdmin, not assigned to orgA.member
+        const privateTaskRes = await api("/api/tasks", {
+            method: "POST",
+            token: orgA.orgAdminToken,
+            body: {
+                title: "Admin Only Task",
+                description: "Desc",
+                project: projectIdA,
+            },
+        });
+        assert.equal(privateTaskRes.status, 200);
+        const privateTaskId = privateTaskRes.json.data._id;
+
+        // Creator (orgAdmin) sees both tasks; assignee (member) sees only Valid Task; unrelated same-org user sees 0
+        const adminTasks = await api("/api/tasks", { token: orgA.orgAdminToken });
+        assert.equal(adminTasks.status, 200);
+        assert.equal(adminTasks.json.data.length, 2);
+
+        const memberTasks = await api("/api/tasks", { token: orgA.memberToken });
+        assert.equal(memberTasks.status, 200);
+        assert.equal(memberTasks.json.data.length, 1);
+        assert.equal(memberTasks.json.data[0]._id, taskId);
+
+        assert.equal(
+            (await api(`/api/tasks/${privateTaskId}`, { token: orgA.memberToken })).status,
+            404
+        );
+        assert.equal(
+            (
+                await api(`/api/tasks/${privateTaskId}/status`, {
+                    method: "PATCH",
+                    token: orgA.memberToken,
+                    body: { status: "inProgress" },
+                })
+            ).status,
+            404
+        );
+
+        const unrelatedTasks = await api("/api/tasks", { token: orgA.superToken });
+        assert.equal(unrelatedTasks.status, 200);
+        assert.equal(unrelatedTasks.json.data.length, 0);
+
+        // Once assigned to member, member can see and update its status
+        const reassigned = await api(`/api/tasks/${privateTaskId}/assign`, {
+            method: "PATCH",
+            token: orgA.orgAdminToken,
+            body: { assignedTo: orgA.member._id.toString() },
+        });
+        assert.equal(reassigned.status, 200);
+
+        const memberTasksAfter = await api("/api/tasks", { token: orgA.memberToken });
+        assert.equal(memberTasksAfter.status, 200);
+        assert.equal(memberTasksAfter.json.data.length, 2);
     });
 
     it("8 & 9. Member list isolation and admin-only same-org member assignment", async () => {
